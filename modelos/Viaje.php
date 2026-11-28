@@ -204,23 +204,24 @@ class Viaje extends Modelo
 
     public function crear(array $v): int
     {
-        $this->ejecutar('INSERT INTO viaje (fecha_salida, fecha_llegada, sucursal_origen_cod, sucursal_destino_cod,
+        // Sin fecha_llegada: un viaje nuevo está abierto; se cierra con cerrar() (script 022).
+        $this->ejecutar('INSERT INTO viaje (fecha_salida, sucursal_origen_cod, sucursal_destino_cod,
                                             vehiculo_patente, chofer_legajo)
-                         VALUES (:s, :l, :o, :d, :p, :c)',
-                        [':s' => $v['fecha_salida'], ':l' => $v['fecha_llegada'],
+                         VALUES (:s, :o, :d, :p, :c)',
+                        [':s' => $v['fecha_salida'],
                          ':o' => $v['sucursal_origen_cod'], ':d' => $v['sucursal_destino_cod'],
                          ':p' => $v['vehiculo_patente'], ':c' => $v['chofer_legajo']]);
         return (int)$this->pdo->lastInsertId();
     }
 
-    /** trigger_before_update_viaje rechaza una llegada anterior a la salida. */
+    /** No toca fecha_llegada: solo la carga cerrar() (trigger_before_update_viaje, script 022). */
     public function actualizar(int $id, array $v): bool
     {
-        return $this->ejecutar('UPDATE viaje SET fecha_salida = :s, fecha_llegada = :l,
+        return $this->ejecutar('UPDATE viaje SET fecha_salida = :s,
                                        sucursal_origen_cod = :o, sucursal_destino_cod = :d,
                                        vehiculo_patente = :p, chofer_legajo = :c
                                 WHERE viaje_id = :id',
-                               [':s' => $v['fecha_salida'], ':l' => $v['fecha_llegada'],
+                               [':s' => $v['fecha_salida'],
                                 ':o' => $v['sucursal_origen_cod'], ':d' => $v['sucursal_destino_cod'],
                                 ':p' => $v['vehiculo_patente'], ':c' => $v['chofer_legajo'], ':id' => $id]) > 0;
     }

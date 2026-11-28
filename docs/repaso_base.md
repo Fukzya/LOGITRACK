@@ -2,7 +2,7 @@
 
 Guía de estudio para la defensa. Todo sale de la base real (`information_schema`) y del código PHP.
 
-En LogiTrack hay **7 funciones, 13 procedimientos, 17 triggers y 9 vistas**.
+En LogiTrack hay **7 funciones, 13 procedimientos, 19 triggers y 9 vistas** (actualizado con el cambio 022).
 
 ## Índice
 
@@ -15,7 +15,7 @@ En LogiTrack hay **7 funciones, 13 procedimientos, 17 triggers y 9 vistas**.
 - [6. Triggers](#6-triggers-por-tabla)
 - [7. Vistas](#7-vistas)
 - [8. Transacciones](#8-transacciones)
-- [9. Lo que no cierra](#9-lo-que-no-cierra)
+- [9. Lo que no cierra (y cómo quedó)](#9-lo-que-no-cierra-y-cómo-quedó)
 - [10. Preguntas que te pueden hacer](#10-preguntas-que-te-pueden-hacer)
 
 ---
@@ -36,7 +36,7 @@ En LogiTrack hay **7 funciones, 13 procedimientos, 17 triggers y 9 vistas**.
 | Función | Qué calcula | Devuelve | Dónde se usa |
 |---|---|---|---|
 | `funcion_carga_viaje(viaje)` | Suma de los kg de los envíos del viaje | DECIMAL (kg) | Vistas de viajes en curso y programados; `Viaje.php` (listado, detalle, "Agregar envíos pendientes", para mostrar solo los que entran) |
-| `funcion_carga_viaje_bloqueando(viaje)` | Lo mismo, pero con `LOCK IN SHARE MODE` | DECIMAL (kg) | Solo en triggers: asignar envío y cambiar vehículo. Evita que dos asignaciones a la vez superen la capacidad (cambio 017) |
+| `funcion_carga_viaje_bloqueando(viaje)` | Lo mismo, pero con `LOCK IN SHARE MODE` | DECIMAL (kg) | Solo en triggers: asignar envío, cambiar vehículo y subir el peso de un envío (022). Evita que dos asignaciones a la vez superen la capacidad (cambio 017) |
 | `funcion_ultimo_estado(envio)` | Último estado del historial (por fecha y después por id) | Código, p. ej. `EN_TRANSITO`, o NULL | La usa `funcion_envio_terminado`, el trigger de asignar y la columna "Último estado" (`Modelo::conNombreDeEstado`) |
 | `funcion_envio_terminado(envio)` | Si ese último estado es final (Entregado o Devuelto) | 1 / 0 | `procedimiento_cerrar_viaje` (no toca los entregados), `procedimiento_resumen_por_sucursal` (pendientes), filtro "Solo pendientes" de Envíos |
 | `funcion_licencia_maneja_especial(lic)` | Si la licencia es C o E | 1 / 0 | `procedimiento_validar_recursos_viaje` y `Viaje::recursosLibres` (el JS deshabilita los choferes que no pueden manejar camión) |
@@ -134,6 +134,7 @@ Rechaza: "El viaje 3055 no tiene lugar: quedan 10 kg libres..."
 |---|---|---|
 | `trigger_before_insert_viaje_envio` | **bloqueando** | Decide si el envío entra y enseguida se hace el INSERT |
 | `trigger_before_update_viaje` (cambio de vehículo) | **bloqueando** | Decide si el vehículo nuevo soporta la carga y se hace el UPDATE |
+| `trigger_before_update_envio` (sube el peso, 022) | **bloqueando** | Decide si el peso nuevo entra en sus viajes y se hace el UPDATE |
 | `vista_viajes_en_curso`, `vista_viajes_programados` | normal | Solo muestran |
 | `Viaje.php` (listado, detalle, lista de "agregar envíos") | normal | Solo muestran o sugieren; la decisión final es del trigger |
 
@@ -261,18 +262,19 @@ Están separados en procedimientos porque **el alta y la modificación usan la m
 
 | Tabla | Trigger | Cuándo | Qué controla o hace |
 |---|---|---|---|
-| **envio** | before_insert | Antes del alta | Peso > 0, fecha no futura, dirección del destinatario |
-| | after_insert | Después del alta | **Crea solo el primer estado `RECIBIDO`** en la sucursal de origen |
-| | before_update | Antes de editar | Si cambia la fecha: no futura y no posterior a su primer estado. Peso > 0. Si cambia la dirección o el destinatario, la vuelve a validar |
+| **envio** | before_insert | Antes del alta | Fecha no futura, dirección del destinatario (el peso > 0 lo controla el CHECK `ck_peso_positivo`) |
+| | after_insert | Después del alta | **Crea solo el primer estado `RECIBIDO`** en la sucursal de origen y **audita el alta** |
+| | before_update | Antes de editar | Si cambia la fecha: no futura y no posterior a su primer estado. **Si sube el peso: que sus viajes sigan teniendo lugar** (con bloqueo). Si cambia la dirección o el destinatario, la vuelve a validar |
 | | after_update | Después de editar | Audita 9 columnas. **Si cambia el destino, agrega el estado `REDIRIGIDO`** en la sucursal donde está el envío |
 | **historial_estado** | before_insert | Antes de agregar un estado | No futuro, no antes de la fecha del envío, no antes del último estado, nada después de uno final |
 | | before_update / before_delete | Siempre | **Lo rechazan**: el historial es inmutable. Solo se puede con `@mantenimiento = 1` |
 | **incidente** | before_insert / before_update | Alta o cambio de fecha o viaje | Fecha dentro del viaje (llama a `procedimiento_validar_fecha_incidente`) |
-| **usuario** | after_update | Después de editar | Audita usuario, rol, activo y contraseña (sin guardar el valor). **Si se da de baja o cambia el rol, cierra sus sesiones** |
+| **usuario** | after_insert | Después del alta | Audita el alta (usuario y rol, nunca la contraseña) |
+| | after_update | Después de editar | Audita usuario, rol, activo y contraseña (sin guardar el valor). **Si se da de baja o cambia el rol, cierra sus sesiones** |
 | **viaje** | before_insert | Antes del alta | Llegada > salida, llegada no futura, recursos (`procedimiento_validar_recursos_viaje`) |
-| | before_update | Antes de editar | Lo mismo, más: **no romper un trasbordo** (2 controles) y que el **vehículo nuevo tenga capacidad** para la carga actual (con bloqueo) |
+| | before_update | Antes de editar | **La llegada solo con "Cerrar viaje"** (si no viene del procedimiento, rechaza) y **una llegada cargada no se corrige**. Lo mismo que el alta, más: **no romper un trasbordo** (2 controles) y que el **vehículo nuevo tenga capacidad** para la carga actual (con bloqueo) |
 | | before_delete | Antes de borrar | No se borra si tiene envíos asignados |
-| | after_update / after_delete | Después | Auditoría: las 6 columnas, o un resumen del viaje borrado |
+| | after_insert / after_update / after_delete | Después | Auditoría: resumen del viaje creado, las 6 columnas, o resumen del viaje borrado |
 | **viaje_envio** | before_insert | Antes de asignar | **El más completo:** bloquea el viaje (`FOR UPDATE`); el viaje no puede estar cerrado ni haber salido; el envío tiene que estar activo y no terminado; el viaje no puede salir antes de la fecha del envío; **calcula el tramo** (máx. 2); el trasbordo sale de donde llegó el primer viaje y después de su llegada; **capacidad** (kg libres) |
 | | before_delete | Antes de quitar | No se puede quitar el tramo 1 si existe el tramo 2 |
 
@@ -346,17 +348,21 @@ Eso es lo que hace el código: si ya hay una transacción abierta, `Envio::crear
 
 ---
 
-## 9. Lo que no cierra
+## 9. Lo que no cierra (y cómo quedó)
 
-Revisado en el código de los triggers (27/11/2026). Los puntos 1 y 2 son errores reales; están pendientes de decisión.
+Revisado en el código de los triggers (27/11/2026). Arreglado con el script **022** (28/11/2026).
 
-| # | Problema | Ejemplo |
+| # | Problema | Cómo quedó |
 |---|---|---|
-| 1 | **Hay dos caminos para cerrar un viaje.** El formulario de Viajes deja cargar `fecha_llegada` a mano, y eso no pasa por `procedimiento_cerrar_viaje` | Edito el viaje y pongo la llegada: queda cerrado, pero sus envíos **no** reciben `EN_SUCURSAL` |
-| 2 | **Cambiar el peso de un envío ya asignado no revisa la capacidad.** `trigger_before_update_envio` solo controla que sea > 0 | Un envío de 10 kg en una moto de 50 kg pasa a 500 kg y la base lo acepta |
-| 3 | La regla "peso > 0" está dos veces en la base: el CHECK `ck_peso_positivo` y los triggers | No rompe nada, pero no cumple "una regla, un lugar" |
-| 4 | `procedimiento_crear_envio` y `procedimiento_asignar_envio_a_viaje` siguen el estilo viejo: devuelven un SELECT en lugar de `OUT`, y el control de duplicado repite la PK `(viaje_id, nro_envio)` | Funcionan bien; solo no son consistentes con `procedimiento_registrar_estado_envio` |
-| 5 | La auditoría registra cambios y borrados, **no altas** | Si preguntan "¿quién creó este envío?", la tabla auditoria no lo dice |
+| 1 | **Había dos caminos para cerrar un viaje.** El formulario de Viajes dejaba cargar la llegada a mano: el viaje quedaba cerrado pero sus envíos **no** recibían `EN_SUCURSAL` | ✔ **Arreglado.** La llegada se carga **solo con "Cerrar viaje"**. El procedimiento marca `@cerrando_viaje = 1` mientras hace el UPDATE y el trigger de viaje rechaza cualquier otro camino. El formulario ya no tiene el campo. Una llegada ya cargada **no se corrige** (el historial, inmutable, ya tiene esa fecha) |
+| 2 | **Cambiar el peso de un envío ya asignado no revisaba la capacidad**: un envío de 10 kg en una moto de 50 kg podía pasar a 500 kg | ✔ **Arreglado.** `trigger_before_update_envio`: si el peso sube, bloquea sus viajes (`FOR UPDATE`), relee la carga con `funcion_carga_viaje_bloqueando` y rechaza con los kg que quedan. Bajar el peso siempre se puede |
+| 3 | La regla "peso > 0" estaba dos veces en la base: el CHECK `ck_peso_positivo` y los triggers | ✔ **Arreglado.** Queda solo el CHECK (el PHP traduce su mensaje) |
+| 4 | `procedimiento_crear_envio` y `procedimiento_asignar_envio_a_viaje` devuelven un SELECT en lugar de `OUT`, y el control de duplicado repite la PK | **Se deja así (decisión).** Cambiarlos tocaba 5 archivos, y el control de duplicado da un mensaje más claro ("El envío ya está asignado a este viaje") que el de la PK |
+| 5 | La auditoría no registraba **altas** | ✔ **Arreglado.** `auditoria.operacion` admite `INSERT`. Las altas de envío, viaje y usuario dejan una fila con un resumen; la pantalla Auditoría las muestra como "Se creó" |
+
+**Si preguntan por `@cerrando_viaje`:** es una variable de la conexión, igual que `@mantenimiento`. Evita errores (que alguien cierre un viaje por el camino equivocado), pero no reemplaza a los permisos: alguien con acceso directo a la base podría ponerla a mano.
+
+**¿Y el alta de un viaje con llegada?** La base la sigue aceptando (sirve para cargar datos históricos), pero un viaje que ya llegó no puede recibir envíos, así que no quedan envíos sin historial. La app ya no lo ofrece.
 
 ---
 
@@ -369,6 +375,7 @@ Revisado en el código de los triggers (27/11/2026). Los puntos 1 y 2 son errore
 | ¿Por qué hay funciones en la base y no en PHP? | Porque triggers, procedimientos y vistas necesitan la respuesta, y la base no puede llamar al PHP |
 | ¿Un trigger puede modificar la misma tabla? | No; por eso el `REDIRIGIDO` se inserta en **historial**, no en envio |
 | ¿Por qué `FOR UPDATE` en el trigger de asignar? | Sin el bloqueo, dos asignaciones simultáneas leen la misma carga y juntas superan la capacidad (lo probamos con la moto: 60 kg en 50 kg) |
+| ¿Por qué la llegada solo se carga con "Cerrar viaje"? | Porque cerrar un viaje no es solo poner una fecha: también deja sus envíos "En sucursal". Si hubiera dos caminos, uno podía cerrar el viaje sin actualizar los envíos (cambio 022) |
 | ¿Por qué hay dos funciones de carga? | Una para mostrar (sin bloqueo, no frena a nadie) y otra para decidir antes de guardar (con bloqueo, dentro de la transacción) |
 | ¿Un INSERT suelto es una transacción? | Sí (autocommit). El trigger corre dentro de ella; si el trigger falla, el INSERT tampoco se guarda |
 | ¿Una vista guarda datos? | No; ejecuta su SELECT cada vez. TEMPTABLE hace que lo calcule una vez por consulta (1,6 s → 0,13 s) |

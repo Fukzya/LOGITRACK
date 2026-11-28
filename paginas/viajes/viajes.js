@@ -52,7 +52,7 @@ const pantalla = pantallaCrud({
     // CAMBIAR: campos del formulario: 'id del <input> en la .php': 'nombre del dato en la API'.
     campos: {
         'input-salida': 'fecha_salida',
-        'input-llegada': 'fecha_llegada',
+        // La llegada real no está en el formulario: solo con "Cerrar viaje" (script 022).
         'input-origen': 'sucursal_origen_cod',
         'input-destino': 'sucursal_destino_cod',
         'input-vehiculo': 'vehiculo_patente',

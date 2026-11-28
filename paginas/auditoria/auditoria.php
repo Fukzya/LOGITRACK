@@ -20,7 +20,7 @@ require '../plantilla.php'; inicio_pagina('Auditoría', true); ?>
         <div class="flex items-center justify-between">
             <div>
                 <h3 class="text-headline-sm text-on-surface">Filtros y Búsqueda</h3>
-                <p class="text-xs text-on-surface-variant mt-1">Cada cambio en un envío, un viaje o un usuario queda registrado por la base: qué campo cambió, el valor anterior, el nuevo, quién y cuándo.</p>
+                <p class="text-xs text-on-surface-variant mt-1">Cada alta, cambio o baja de un envío, un viaje o un usuario queda registrado por la base: qué campo cambió, el valor anterior, el nuevo, quién y cuándo.</p>
             </div>
             <span class="material-symbols-outlined text-outline">tune</span>
         </div>

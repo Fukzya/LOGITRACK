@@ -18,18 +18,18 @@ script), no solo para la app.
 2. No comparar `OLD` con `NEW`: se registran "cambios" que no ocurrieron. Usamos
    `NOT (OLD.x <=> NEW.x)`. `<=>` compara también con NULL (`NULL = NULL` da NULL, `NULL <=> NULL` da 1).
 
-## Los 17 triggers
+## Los 19 triggers
 
 | Tabla | BEFORE (valida) | AFTER (registra) |
 |---|---|---|
-| envio | INSERT y UPDATE: peso mayor a 0, fecha no futura, **dirección del destinatario** | INSERT: estado RECIBIDO · UPDATE: **auditoría** y REDIRIGIDO si cambia el destino |
+| envio | INSERT y UPDATE: fecha no futura, **dirección del destinatario** · UPDATE: si sube el peso, **capacidad de sus viajes** (022) | INSERT: estado RECIBIDO y **auditoría del alta** (022) · UPDATE: **auditoría** y REDIRIGIDO si cambia el destino |
 | historial_estado | INSERT: reglas de fechas · **UPDATE y DELETE: prohibidos** (inmutable) | — |
-| viaje | INSERT y UPDATE: llegada, trasbordos, capacidad, **licencia, vehículo y chofer activos y libres ese día** · DELETE: no si tiene envíos | UPDATE y DELETE: **auditoría** |
+| viaje | INSERT y UPDATE: llegada, trasbordos, capacidad, **licencia, vehículo y chofer activos y libres ese día** · UPDATE: la llegada **solo con "Cerrar viaje"** y no se corrige (022) · DELETE: no si tiene envíos | INSERT (022), UPDATE y DELETE: **auditoría** |
 | viaje_envio | INSERT: tramos, capacidad, viaje que no salió · DELETE: orden de tramos | — |
 | incidente | INSERT y UPDATE: fecha dentro del viaje | — |
-| usuario | — | UPDATE: **auditoría** y cierre de sesiones (baja o cambio de rol) |
+| usuario | — | INSERT (022): **auditoría** · UPDATE: **auditoría** y cierre de sesiones (baja o cambio de rol) |
 
-En negrita, lo que agregó el script 013.
+En negrita, lo que agregaron los scripts 013 y 022. "Peso mayor a 0" es el CHECK `ck_peso_positivo` (desde el 022 no se repite en los triggers).
 
 ## Cómo lo aplicamos
 
@@ -55,6 +55,13 @@ En negrita, lo que agregó el script 013.
   desacuerdo. La lista de licencias para camión está en `funcion_licencia_maneja_especial`; la
   pantalla le pide a la base el dato "habilitado" de cada chofer para ofrecer solo esos (ayuda,
   no regla).
+- **Un solo camino para cerrar un viaje** (022): la llegada real solo la carga
+  `procedimiento_cerrar_viaje`, que marca `@cerrando_viaje = 1` mientras hace el UPDATE; el
+  trigger rechaza cualquier otro UPDATE de `fecha_llegada` (si no, el viaje quedaba cerrado y sus
+  envíos sin "En sucursal"). Una llegada cargada no se corrige: el historial, que es inmutable,
+  ya tiene esa fecha.
+- **Capacidad también al cambiar el peso** (022): si un envío que va en un viaje sube de peso, el
+  trigger bloquea sus viajes (`FOR UPDATE`) y relee la carga con bloqueo, igual que al asignar.
 - **REDIRIGIDO** se registra donde está el paquete (sucursal de su último estado), no en el
   destino nuevo.
 

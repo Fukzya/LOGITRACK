@@ -18,7 +18,7 @@ const NOMBRES_CAMPO = {
     direccion_entrega_id: 'Dirección de entrega', activo: 'Activo',
     fecha_salida: 'Salida', fecha_llegada: 'Llegada real', sucursal_origen_cod: 'Sale de',
     sucursal_destino_cod: 'Llega a', vehiculo_patente: 'Vehículo', chofer_legajo: 'Chofer (legajo)',
-    username: 'Usuario', rol: 'Rol', '*': 'Se eliminó',
+    username: 'Usuario', rol: 'Rol',
 };
 const valor = v => v === null ? '<em>vacío</em>' : esc(v);
 
@@ -32,7 +32,10 @@ pantallaCrud({
     columnas: [
         f => esc(f.fecha_hora),
         f => `${esc(NOMBRES_TABLA[f.tabla] ?? f.tabla)} ${esc(f.clave)}`,
-        f => esc(NOMBRES_CAMPO[f.campo] ?? f.campo),
+        // Altas y bajas guardan campo '*' con un resumen: el texto sale de la operación.
+        f => f.operacion === 'INSERT' ? 'Se creó'
+           : f.operacion === 'DELETE' ? 'Se eliminó'
+           : esc(NOMBRES_CAMPO[f.campo] ?? f.campo),
         f => valor(f.valor_anterior),
         f => valor(f.valor_nuevo),
         f => esc(f.usuario),

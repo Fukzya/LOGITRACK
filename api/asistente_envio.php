@@ -74,7 +74,6 @@ if ($modo === 'existente') {
     foreach ($lista as $i => $id) $tramos[] = campo_entero(['v' => $id], 'v', 'El viaje ' . ($i + 1));
 } elseif ($modo === 'nuevo') {
     $viajeNuevo = datos_viaje(is_array($d['viaje_nuevo'] ?? null) ? $d['viaje_nuevo'] : []);
-    $viajeNuevo['fecha_llegada'] = null; // un viaje nuevo todavía no llegó
 }
 
 $pdo->beginTransaction();

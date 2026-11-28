@@ -37,7 +37,6 @@ function datos_viaje(array $d): array
 {
     $v = [
         'fecha_salida'     => campo_fecha_hora($d, 'fecha_salida', 'La fecha de salida'),
-        'fecha_llegada'    => campo_fecha_hora($d, 'fecha_llegada', 'La fecha de llegada', false),
         'sucursal_origen_cod'  => campo_codigo($d, 'sucursal_origen_cod', 'La sucursal de origen del viaje', '/^[0-9]{3}$/', '3 dígitos', false),
         'sucursal_destino_cod' => campo_codigo($d, 'sucursal_destino_cod', 'La sucursal de destino del viaje', '/^[0-9]{3}$/', '3 dígitos', false),
         'vehiculo_patente' => campo_codigo($d, 'vehiculo_patente', 'El vehículo', '/^[A-Z0-9]{6,10}$/', 'una patente'),
@@ -46,5 +45,7 @@ function datos_viaje(array $d): array
     // Las reglas del viaje NO están acá: origen distinto del destino (CHECK ck_viaje_origen_destino),
     // llegada posterior a la salida y no futura, vehículo y chofer activos, libres ese día y con la
     // licencia que corresponde (triggers de viaje + procedimiento_validar_recursos_viaje).
+    // La llegada real no es un dato del viaje que se edite: se carga solo con "Cerrar viaje"
+    // (procedimiento_cerrar_viaje; el trigger rechaza cualquier otro camino, script 022).
     return $v;
 }

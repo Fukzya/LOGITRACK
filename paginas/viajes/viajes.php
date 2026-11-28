@@ -26,14 +26,11 @@ require '../plantilla.php'; inicio_pagina('Viajes'); ?>
         </div>
         <form id="form-viaje" class="flex flex-col gap-space-md">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-space-md">
-                <div class="flex flex-col gap-space-xs">
+                <div class="flex flex-col gap-space-xs md:col-span-2">
                     <label class="text-label-sm text-on-surface-variant" for="input-salida">Fecha y hora de salida</label>
                     <input class="w-full bg-[#fef3c7] px-3 py-2 rounded-lg text-sm border-0 focus:ring-1 focus:ring-primary outline-none text-on-surface" id="input-salida" type="datetime-local" required/>
-                </div>
-                <div class="flex flex-col gap-space-xs">
-                    <label class="text-label-sm text-on-surface-variant" for="input-llegada">Llegada real (al cerrar el viaje)</label>
-                    <input class="w-full bg-[#fef3c7] px-3 py-2 rounded-lg text-sm border-0 focus:ring-1 focus:ring-primary outline-none text-on-surface" id="input-llegada" data-hasta-ahora type="datetime-local"/>
-                    <small class="text-xs text-on-surface-variant">La llegada estimada la calcula la base: salida + 24 h.</small>
+                    <!-- La llegada real no se carga acá: solo con el botón "Cerrar viaje" (script 022). -->
+                    <small class="text-xs text-on-surface-variant">La llegada estimada la calcula la base (salida + 24 h). La llegada real se carga con "Cerrar viaje".</small>
                 </div>
                 <div class="flex flex-col gap-space-xs md:col-span-2">
                     <label class="text-label-sm text-on-surface-variant" for="input-origen">Sale de</label>
