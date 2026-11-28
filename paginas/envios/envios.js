@@ -18,6 +18,16 @@ cargarCatalogo('filtro-sucursal-orig', 'sucursales');
 cargarCatalogo('estado-nuevo', 'estados');
 cargarCatalogo('estado-sucursal', 'sucursales');
 
+// Columna "Viaje": cada viaje es un link a su detalle; dos viajes = trasbordo (tramo 1 → tramo 2).
+// f.viajes viene de la API como "1755,1777" (Envio::conViajes), o null si no tiene viaje.
+function celdaViajes(f) {
+    if (!f.viajes) return '<small class="whitespace-nowrap">Sin viaje</small>';
+    return '<span class="whitespace-nowrap">' + String(f.viajes).split(',')
+        .map(id => `<a href="../viajes/detalle.php?viaje_id=${encodeURIComponent(id)}" title="Ver el viaje ${esc(id)}"
+                       class="text-primary font-semibold hover:underline">${esc(id)}</a>`)
+        .join(' → ') + '</span>';
+}
+
 const pantalla = pantallaCrud({
     api: '../../api/envios.php',
     entidad: 'envios',
@@ -38,6 +48,7 @@ const pantalla = pantallaCrud({
         f => esc(f.sucursal_dest_nombre),
         f => `${esc(f.direccion_entrega)}<br><small>ID ${esc(f.direccion_entrega_id)}</small>`,
         f => esc(f.ultimo_estado ?? 'Sin estados'),
+        celdaViajes,
         celdaEstado,
     ],
     // Abre el historial completo de ese envío (historial_estado.php lee el filtro desde la URL).

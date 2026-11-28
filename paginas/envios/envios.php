@@ -145,6 +145,7 @@ require '../plantilla.php'; inicio_pagina('Envíos'); ?>
                         <th class="py-3.5 px-4 font-headline-sm whitespace-nowrap">Destino</th>
                         <th class="py-3.5 px-4 font-headline-sm min-w-[200px]">Dirección de entrega</th>
                         <th class="py-3.5 px-4 font-headline-sm whitespace-nowrap">Último estado</th>
+                        <th class="py-3.5 px-4 font-headline-sm whitespace-nowrap" title="Viajes que llevan el envío; dos = trasbordo (tramo 1 → tramo 2)">Viaje</th>
                         <th class="py-3.5 px-4 font-headline-sm text-center whitespace-nowrap" title="Baja lógica: un envío inactivo fue dado de baja">Registro</th>
                         <th class="py-3.5 px-4 font-headline-sm text-center whitespace-nowrap min-w-[170px]">Acciones</th>
                     </tr>

@@ -50,22 +50,35 @@ class Envio extends Modelo
 
         // El último estado se calcula solo para las filas de esta página (ver el script 014).
         $res['datos'] = $this->conNombreDeEstado($res['datos']);
-        $res['datos'] = $this->conMarcaSinViaje($res['datos']);
+        $res['datos'] = $this->conViajes($res['datos']);
         return $res;
     }
 
-    /** Marca sin_viaje = 1 en las filas de la página que están en vista_envios_sin_viaje (botón "Asignar viaje"). */
-    private function conMarcaSinViaje(array $filas): array
+    /**
+     * Agrega a cada fila de la página (50 como mucho):
+     *   viajes    = los viajes del envío en orden de tramo, "1755,1777" (dos = trasbordo), o null.
+     *   sin_viaje = 1 si está en vista_envios_sin_viaje: pendiente y sin viaje (botón "Asignar viaje").
+     * Se calcula solo para la página, no dentro de la vista del listado (misma idea que
+     * Modelo::conNombreDeEstado: no repetir la cuenta para los 11.000 envíos al ordenar).
+     */
+    private function conViajes(array $filas): array
     {
         $nros = array_map('intval', array_column($filas, 'nro_envio'));
-        $sin = [];
+        $sin = []; $viajes = [];
         if ($nros) {
-            $st = $this->pdo->prepare('SELECT nro_envio FROM vista_envios_sin_viaje WHERE nro_envio IN ('
-                                      . implode(',', array_fill(0, count($nros), '?')) . ')');
+            $marcas = implode(',', array_fill(0, count($nros), '?'));
+            $st = $this->pdo->prepare("SELECT nro_envio FROM vista_envios_sin_viaje WHERE nro_envio IN ($marcas)");
             $st->execute($nros);
             $sin = array_flip($st->fetchAll(PDO::FETCH_COLUMN));
+            $st = $this->pdo->prepare("SELECT nro_envio, GROUP_CONCAT(viaje_id ORDER BY tramo) AS viajes
+                                         FROM viaje_envio WHERE nro_envio IN ($marcas) GROUP BY nro_envio");
+            $st->execute($nros);
+            $viajes = $st->fetchAll(PDO::FETCH_KEY_PAIR);
         }
-        foreach ($filas as &$fila) $fila['sin_viaje'] = isset($sin[$fila['nro_envio']]) ? 1 : 0;
+        foreach ($filas as &$fila) {
+            $fila['sin_viaje'] = isset($sin[$fila['nro_envio']]) ? 1 : 0;
+            $fila['viajes']    = $viajes[$fila['nro_envio']] ?? null;
+        }
         unset($fila);
         return $filas;
     }
