@@ -18,7 +18,7 @@ config/       conexion.php (cuenta de base según el rol), session.php (login / 
               permisos.php (qué puede cada rol) y api.php (base de las APIs: validaciones,
               respuestas JSON y traducción de errores de la base)
 database/
-  logitrack.sql   Volcado completo (mysqldump --routines --triggers), con los cambios 001-022 y datos actuales
+  logitrack.sql   Volcado completo (mysqldump --routines --triggers), con los cambios 001-023 y datos actuales
   cambios/        Historial de cambios a la base (ya aplicados en el volcado: no se ejecutan)
 docs/         como_cambiar.md (recetas para cambiar cosas), defensa_general.md (la defensa) y una guía por tema
 index.php     Menú principal (requiere sesión)
@@ -31,6 +31,10 @@ login.html    Pantalla de login
 2. Levantar Apache y MySQL desde el panel de XAMPP.
 3. En HeidiSQL, importar `database/logitrack.sql` (como root). Crea la base `logitrack` completa:
    tablas, datos, vistas, procedimientos, funciones y triggers.
+   Si se importa con el cliente `mysql` de consola, agregar `--comments`: si no, ese cliente
+   borra los comentarios de adentro de procedimientos, funciones y triggers (el `COMMENT` de
+   cada rutina queda igual). Para ver la documentación de una rutina:
+   `SELECT ROUTINE_NAME, ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'logitrack';`
 4. Crear las cuentas de la aplicación, en una consola dentro de la carpeta del proyecto:
    `C:\xampp\php\php database\configurar_cuentas.php` (pide la contraseña de root; Enter si no
    tiene). Crea los roles, los permisos y las cuentas con contraseñas al azar, y las guarda en
