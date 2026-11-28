@@ -18,7 +18,7 @@ config/       conexion.php (cuenta de base según el rol), session.php (login / 
               permisos.php (qué puede cada rol) y api.php (base de las APIs: validaciones,
               respuestas JSON y traducción de errores de la base)
 database/
-  logitrack.sql   Volcado completo (mysqldump --routines --triggers), con los cambios 001-023 y datos actuales
+  logitrack.sql   Volcado completo (mysqldump --routines --triggers), con los cambios 001-024 y datos actuales
   cambios/        Historial de cambios a la base (ya aplicados en el volcado: no se ejecutan)
 docs/         como_cambiar.md (recetas para cambiar cosas), defensa_general.md (la defensa) y una guía por tema
 index.php     Menú principal (requiere sesión)
@@ -35,6 +35,8 @@ login.html    Pantalla de login
    borra los comentarios de adentro de procedimientos, funciones y triggers (el `COMMENT` de
    cada rutina queda igual). Para ver la documentación de una rutina:
    `SELECT ROUTINE_NAME, ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'logitrack';`
+   Las vistas vienen en una sola línea (mysqldump las escribe así). La versión formateada y
+   comentada de cada vista está en `database/cambios/024_vistas_formateadas.sql`.
 4. Crear las cuentas de la aplicación, en una consola dentro de la carpeta del proyecto:
    `C:\xampp\php\php database\configurar_cuentas.php` (pide la contraseña de root; Enter si no
    tiene). Crea los roles, los permisos y las cuentas con contraseñas al azar, y las guarda en
