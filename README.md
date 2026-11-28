@@ -35,8 +35,8 @@ login.html    Pantalla de login
    borra los comentarios de adentro de procedimientos, funciones y triggers (el `COMMENT` de
    cada rutina queda igual). Para ver la documentación de una rutina:
    `SELECT ROUTINE_NAME, ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'logitrack';`
-   Las vistas vienen en una sola línea (mysqldump las escribe así). La versión formateada y
-   comentada de cada vista está en `database/cambios/024_vistas_formateadas.sql`.
+   Las vistas se ven con formato y comentarios: el volcado las vuelve a crear al final con su
+   texto original (ver "Cambios a la base").
 4. Crear las cuentas de la aplicación, en una consola dentro de la carpeta del proyecto:
    `C:\xampp\php\php database\configurar_cuentas.php` (pide la contraseña de root; Enter si no
    tiene). Crea los roles, los permisos y las cuentas con contraseñas al azar, y las guarda en
@@ -76,9 +76,19 @@ Quedan como historial (y para la defensa); para instalar no se usan.
 Después de cada script nuevo se regenera el volcado (también es el backup lógico de la base):
 
 ```
-C:\xampp\mysql\bin\mysqldump -uroot -p --default-character-set=utf8mb4 --single-transaction
-    --routines --triggers --databases logitrack --result-file=database\logitrack.sql
+C:\xampp\php\php database\regenerar_volcado.php
 ```
+
+Pide la contraseña de root y hace dos cosas:
+
+1. Corre `mysqldump --default-character-set=utf8mb4 --single-transaction --routines --triggers
+   --databases logitrack` hacia `database\logitrack.sql`.
+2. Agrega al final un `CREATE OR REPLACE VIEW` por vista con su texto original (formato y
+   comentarios). `mysqldump` escribe cada vista en una sola línea, porque usa el SELECT que
+   MariaDB reescribe. El texto original también queda guardado en la base, en el archivo `.frm`
+   de cada vista, y el script lo lee de ahí. El SELECT es el mismo (cambio 024).
+
+Opciones de `mysqldump`:
 
 - `--routines --triggers`: sin estas opciones el volcado **no** trae procedimientos, funciones ni
   triggers (las vistas sí vienen siempre).
