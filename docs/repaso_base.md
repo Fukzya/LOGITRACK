@@ -6,17 +6,17 @@ En LogiTrack hay **7 funciones, 13 procedimientos, 17 triggers y 9 vistas**.
 
 ## Índice
 
-0. [Las cuatro piezas en una línea](#0-las-cuatro-piezas-en-una-línea)
-1. [Funciones](#1-funciones)
-2. [Las funciones paso a paso: quién les pregunta](#2-las-funciones-paso-a-paso-quién-les-pregunta)
-3. [Carga del viaje: con bloqueo y sin bloqueo](#3-carga-del-viaje-con-bloqueo-y-sin-bloqueo)
-4. [¿Por qué esas funciones están en la base y no en el PHP?](#4-por-qué-esas-funciones-están-en-la-base-y-no-en-el-php)
-5. [Procedimientos](#5-procedimientos)
-6. [Triggers](#6-triggers-por-tabla)
-7. [Vistas](#7-vistas)
-8. [Transacciones](#8-transacciones)
-9. [Lo que no cierra](#9-lo-que-no-cierra)
-10. [Preguntas que te pueden hacer](#10-preguntas-que-te-pueden-hacer)
+- [0. Las cuatro piezas en una línea](#0-las-cuatro-piezas-en-una-línea)
+- [1. Funciones](#1-funciones)
+- [2. Las funciones paso a paso: quién les pregunta](#2-las-funciones-paso-a-paso-quién-les-pregunta)
+- [3. Carga del viaje: con bloqueo y sin bloqueo](#3-carga-del-viaje-con-bloqueo-y-sin-bloqueo)
+- [4. ¿Por qué esas funciones están en la base y no en el PHP?](#4-por-qué-esas-funciones-están-en-la-base-y-no-en-el-php)
+- [5. Procedimientos](#5-procedimientos)
+- [6. Triggers](#6-triggers-por-tabla)
+- [7. Vistas](#7-vistas)
+- [8. Transacciones](#8-transacciones)
+- [9. Lo que no cierra](#9-lo-que-no-cierra)
+- [10. Preguntas que te pueden hacer](#10-preguntas-que-te-pueden-hacer)
 
 ---
 
