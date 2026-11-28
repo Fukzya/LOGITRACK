@@ -18,7 +18,7 @@ config/       conexion.php (cuenta de base según el rol), session.php (login / 
               permisos.php (qué puede cada rol) y api.php (base de las APIs: validaciones,
               respuestas JSON y traducción de errores de la base)
 database/
-  logitrack.sql   Volcado completo (mysqldump --routines --triggers), con los cambios 001-024 y datos actuales
+  logitrack.sql   Volcado completo (mysqldump --routines --triggers), con los cambios 001-025 y datos actuales
   cambios/        Historial de cambios a la base (ya aplicados en el volcado: no se ejecutan)
 docs/         como_cambiar.md (recetas para cambiar cosas), defensa_general.md (la defensa) y una guía por tema
 index.php     Menú principal (requiere sesión)
@@ -58,10 +58,10 @@ Con 100.000 envíos, la primera página de Envíos pasa de 31 s a 1,9 s (ver
 `medir_consultas.sh` mide las consultas de la app).
 
 **Datos actuales para usar la app:** `C:\xampp\php\php database\pruebas\datos_de_hoy.php` borra
-los viajes y envíos de 2025 en adelante y genera unos nuevos, desde 3 días antes de hoy hasta el
-domingo de la semana que viene (viajes cerrados, en curso y programados, envíos en todos los
-estados, trasbordos e incidentes). Conviene correrlo antes de usar o mostrar la app. Los datos de
-2024 quedan como historia.
+todos los viajes y envíos y genera unos nuevos, desde 90 días antes de hoy hasta el domingo de la
+semana que viene (viajes cerrados, en curso y programados, envíos en todos los estados,
+trasbordos e incidentes), todo por los procedimientos y triggers de la base. Tarda unos minutos.
+Conviene correrlo antes de usar o mostrar la app.
 
 **Demo de concurrencia:** `bash database/pruebas/demo_concurrencia.sh` hace que dos sesiones
 asignen envíos a la misma moto al mismo tiempo y muestra que no se supera la capacidad

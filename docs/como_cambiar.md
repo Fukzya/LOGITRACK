@@ -94,7 +94,7 @@ Toca las 4 capas, en este orden:
 | Quiero... | Dónde | Cómo |
 |---|---|---|
 | Cambiar "próximos 7 días" o el top 5 de clientes | `modelos/Tablero.php` (el número) + el texto en `index.php` | |
-| Tener datos al día (viajes de esta semana y la que viene) | Consola: `C:\xampp\php\php database\pruebas\datos_de_hoy.php` | Borra los datos de 2025 en adelante y los regenera |
+| Tener datos al día (90 días de historia, esta semana y la que viene) | Consola: `C:\xampp\php\php database\pruebas\datos_de_hoy.php` | Borra todos los envíos y viajes y los regenera (unos minutos). Para otro período: `DIAS_ANTES` |
 | Cambiar cuántos viajes o envíos genera, o sus pesos | `database/pruebas/datos_de_hoy.php` (`CAMBIAR:` arriba de todo y en `peso_para`) | |
 
 ## Si algo se rompe

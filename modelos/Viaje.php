@@ -186,7 +186,7 @@ class Viaje extends Modelo
               WHERE v.viaje_id = :id
                 AND e.activo = 1
                 AND e.fecha_envio <= DATE(v.fecha_salida)
-                -- solo los recientes: los datos de prueba de 2024 tienen miles de envíos sin terminar
+                -- solo los recientes: uno recibido hace más de un mes y sin viajar se revisa a mano
                 AND e.fecha_envio >= DATE(v.fecha_salida) - INTERVAL 30 DAY
                 AND e.sucursal_dest_cod <> v.sucursal_origen_cod
                 AND e.peso_kg <= tv.tipo_veh_capacidad_kg - funcion_carga_viaje(v.viaje_id)

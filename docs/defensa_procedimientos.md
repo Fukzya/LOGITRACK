@@ -79,5 +79,5 @@ y 3057.
 - **Registrar estado no tiene transacción**: es un solo INSERT, ya es atómico.
 - **Mensajes**: los `SIGNAL SQLSTATE '45000'` llegan tal cual al usuario (`config/api.php`).
   Desde el 012, el trigger de historial dice qué envío falló.
-- **Datos viejos**: los envíos de 2024 son al azar y muchos nunca terminaron. Por eso "Pendientes
-  hoy" da números altos y "Agregar envíos pendientes" mira solo los últimos 30 días.
+- **"Agregar envíos pendientes" mira solo los últimos 30 días**: un envío recibido hace más de
+  un mes que todavía no viajó es un caso para revisar a mano, no para sugerir.

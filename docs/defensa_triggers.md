@@ -42,8 +42,8 @@ En negrita, lo que agregaron los scripts 013 y 022. "Peso mayor a 0" es el CHECK
   sesiones). Si el cambio viene de HeidiSQL, queda `CURRENT_USER()` (ej. root@localhost). La
   contraseña no se guarda: solo "cambiada". Pantalla **Auditoría** (admin) y botón "Ver cambios".
 - **Reglas que antes solo controlaba el asistente** ahora están en la base. Por eso la pantalla
-  Viajes también las respeta. Se controlan en el alta y cuando se tocan esas columnas: los datos
-  de 2024 (604 viajes con la licencia equivocada) se pueden seguir editando en otros campos.
+  Viajes también las respeta. Se controlan en el alta y cuando se tocan esas columnas (editar
+  otro campo de un viaje viejo no vuelve a revisar cosas que no cambiaron).
 - **Un trigger llama a un procedimiento** (`procedimiento_validar_recursos_viaje`,
   `procedimiento_validar_direccion_envio`, `procedimiento_auditar`) para no repetir la regla en
   el INSERT y en el UPDATE.

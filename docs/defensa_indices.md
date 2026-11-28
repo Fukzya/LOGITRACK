@@ -44,12 +44,12 @@ alfabético de un libro: para encontrar "trasbordo" no leés las 300 páginas, v
 | `idx_auditoria_registro` / `_fecha` | auditoria | "Ver cambios" de un envío o viaje; listado por fecha | 013 |
 | `idx_sesion_usuario_fin` | sesion (usuario_id, fin) | Sesiones abiertas de un usuario (trigger de usuario) | 011 |
 
-## Antes y después (EXPLAIN real, base de la PC al 25/11/2026: 8.937 envíos, 38.041 estados, 3.270 viajes)
+## Antes y después (EXPLAIN real, base de la PC al 28/11/2026: 11.204 envíos, 43.932 estados, 1.782 viajes)
 
 Para comparar se usó `IGNORE INDEX (...)`, que le pide a MariaDB que haga de cuenta que el índice
 no existe.
 
-**1. Último estado de un envío** (el envío 2749, que tiene 6 estados):
+**1. Último estado de un envío** (el envío 2749, que tiene 4 estados):
 ```sql
 SELECT estado FROM historial_estado WHERE nro_envio = 2749
  ORDER BY fecha_hora DESC, id_historial DESC LIMIT 1;
@@ -58,7 +58,7 @@ SELECT estado FROM historial_estado WHERE nro_envio = 2749
 |---|---|---|---|
 | Con `idx_historial_envio_fecha` | ref | idx_historial_envio_fecha | Using where |
 | Solo con un índice de nro_envio (el que había antes del 015) | ref | idx_historial_envio | Using where; **Using filesort** |
-| Sin ninguno de los dos | index | idx_historial_fecha | lee **21.706 filas** para encontrar 1 |
+| Sin ninguno de los dos | index | idx_historial_fecha | lee **31.901 filas** para encontrar 1 |
 
 (La fila del medio se midió antes del 018, que borró `idx_historial_envio` por redundante.
 Hoy, con `IGNORE INDEX (idx_historial_envio_fecha)` se ve la última fila.)
@@ -67,17 +67,23 @@ Con el índice compuesto, los estados de cada envío ya están **ordenados por f
 índice**: lee el último y listo. Esta consulta se hace una vez por cada envío en la vista de
 pendientes, el tablero y los triggers: con 100.000 envíos, el filesort se repetía 100.000 veces.
 
-**2. Envíos de noviembre** (filtro por fecha de la pantalla Envíos):
+**2. Envíos de una semana** (filtro por fecha de la pantalla Envíos, del 01/11 al 07/11):
 | | type | key | rows leídas |
 |---|---|---|---|
-| Con `idx_envio_fecha` | **range** | idx_envio_fecha | 937 |
-| Sin | **ALL** | NULL | 8.937 (todas) |
+| Con `idx_envio_fecha` | **range** | idx_envio_fecha | 796 |
+| Sin | **ALL** | NULL | 11.204 (todas) |
+
+Ojo: con **todo noviembre** (3.568 envíos, el 32 % de la tabla) MariaDB **no usa** el índice y
+lee la tabla entera (`type = ALL`, aunque `possible_keys` lo muestra). No es un error: cuando hay
+que traer una parte grande de la tabla, ir y volver del índice a cada fila cuesta más que leerla
+de corrido. El optimizador decide con las estadísticas (`ANALYZE TABLE`). Un índice sirve para
+filtros que dejan **pocas** filas.
 
 **3. Viajes programados** (`fecha_salida > NOW()`):
 | | type | rows leídas |
 |---|---|---|
-| Con `idx_viaje_salida` | range | 202 |
-| Sin | ALL | 3.270 (todas) |
+| Con `idx_viaje_salida` | range | 144 |
+| Sin | ALL | 1.782 (todas) |
 
 **4. Por clave primaria** (`WHERE nro_envio = 2749`): `type = const`, 1 fila. Lo mejor posible.
 
@@ -96,7 +102,7 @@ y leía el disco todo el tiempo; un índice ayuda poco si no entra en memoria.
 
 | Error | Ejemplo | EXPLAIN | Cómo se escribe bien |
 |---|---|---|---|
-| **Función sobre la columna** en el WHERE | `WHERE YEAR(fecha_envio) = 2026 AND MONTH(fecha_envio) = 11` | `type = index`: recorre las 8.937 entradas del índice | `WHERE fecha_envio BETWEEN '2026-11-01' AND '2026-11-30'` → `range`, 937 |
+| **Función sobre la columna** en el WHERE | `WHERE YEAR(fecha_envio) = 2026 AND MONTH(fecha_envio) = 11 AND DAY(fecha_envio) <= 7` | `type = index`: recorre las 11.204 entradas del índice | `WHERE fecha_envio BETWEEN '2026-11-01' AND '2026-11-07'` → `range`, 796 |
 | `LIKE` con `%` adelante | Buscar cliente `apellido LIKE '%gonz%'` | `ALL` (5.001 filas) | Un índice B-Tree solo sirve para `'gonz%'` (prefijo). Para buscar "en el medio": FULLTEXT |
 | Función en un JOIN | `JOIN ... ON col = funcion()` | Calcula la función por cada fila | Visto en procedimientos: el nombre del estado se completa en PHP |
 

@@ -1,18 +1,19 @@
 <?php
 /*
- * QUÉ ES: genera datos de prueba "actuales" para usar la aplicación y para la defensa:
- *         viajes, envíos, estados e incidentes desde 3 días antes de hoy hasta el domingo de la
- *         semana que viene (inclusive). Las fechas se calculan desde el día en que se corre.
+ * QUÉ ES: genera TODOS los datos de envíos y viajes para usar la aplicación y para la defensa:
+ *         viajes, envíos, estados e incidentes desde 90 días antes de hoy (historia) hasta el
+ *         domingo de la semana que viene (inclusive). Las fechas se calculan desde el día en que
+ *         se corre. Son unos 1.900 viajes y 10.000 envíos (volumen para índices y EXPLAIN).
  *
  * CÓMO SE USA (consola, en la carpeta del proyecto):
  *         C:\xampp\php\php database\pruebas\datos_de_hoy.php
  *         Pide la contraseña de root (o variable de entorno LOGITRACK_ROOT_CLAVE).
  *         Se puede correr las veces que haga falta, por ejemplo la noche antes de la defensa:
- *         cada vez BORRA los datos de 2025 en adelante y los vuelve a crear al día.
+ *         cada vez BORRA todos los envíos y viajes y los vuelve a crear al día. Tarda unos minutos.
  *
- * OJO: borra TODO envío y viaje con fecha de 2025 en adelante, incluidos los que se hayan cargado
- *      a mano desde la aplicación. Los datos históricos (2024), los clientes, las sucursales, los
- *      vehículos y los choferes no se tocan.
+ * OJO: borra TODOS los envíos y viajes, incluidos los que se hayan cargado a mano desde la
+ *      aplicación. Los clientes, las direcciones, las sucursales, los vehículos y los choferes
+ *      no se tocan. (Los datos de 2024, generados al azar sin las reglas, se borraron en el 025.)
  *
  * CÓMO RESPETA LAS REGLAS DE LA BASE: todo entra por los mismos caminos que la aplicación
  * (procedimientos de crear envío, asignar, registrar estado y cerrar viaje, con todos los
@@ -28,9 +29,19 @@
  */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Solo por consola.'); }
 mt_srand();
+// Las cuentas de fechas se hacen en UTC (sin cambios de horario de verano). XAMPP trae
+// Europe/Berlin: el 25/10 "24 h después de las 14:15" daba 13:15 y la base, que no tiene horario
+// de verano, rechazaba el trasbordo. Las fechas son "de reloj" (las de la base): no cambian.
+date_default_timezone_set('UTC');
 
-// CAMBIAR: cuántos días antes de hoy arranca la simulación.
-const DIAS_ANTES = 3;
+// CAMBIAR: cuántos días antes de hoy arranca la simulación (la "historia").
+const DIAS_ANTES = 90;
+// CAMBIAR: envíos que llegaron hace más de estos días ya terminaron (entregados o devueltos).
+const DIAS_PARA_TERMINAR = 2;
+// CAMBIAR: porcentaje de los envíos terminados que se devuelven (destinatario ausente).
+const PORCENTAJE_DEVUELTOS = 3;
+// CAMBIAR: porcentaje de los viajes que ya llegaron que tuvieron un incidente.
+const PORCENTAJE_INCIDENTES = 4;
 // CAMBIAR: viajes por día desde/hacia cada centro de distribución (además del troncal entre centros).
 const VIAJES_POR_CENTRO = 8;
 // CAMBIAR: los dos centros de distribución (todas las rutas pasan por uno de ellos).
@@ -64,26 +75,21 @@ $inicioCorrida = $ahora;
 echo "Generando datos del $inicio al $fin (hoy: $ahora).\n";
 
 // ------------------------------------------------------------------ 1) borrar lo generado antes
-$envios = array_column(filas($pdo, "SELECT nro_envio FROM envio WHERE fecha_envio >= '2025-01-01'"), 'nro_envio');
-$viajes = array_column(filas($pdo, "SELECT viaje_id FROM viaje WHERE fecha_salida >= '2025-01-01'"), 'viaje_id');
+$envios = (int)valor($pdo, 'SELECT COUNT(*) FROM envio');
+$viajes = (int)valor($pdo, 'SELECT COUNT(*) FROM viaje');
 $pdo->exec('SET @mantenimiento = 1');   // el historial es inmutable: solo así se puede borrar
-if ($envios || $viajes) {
-    $e = $envios ? implode(',', $envios) : '0';
-    $v = $viajes ? implode(',', $viajes) : '0';
-    $pdo->exec("DELETE FROM viaje_envio WHERE tramo = 2 AND (nro_envio IN ($e) OR viaje_id IN ($v))");   // trasbordos primero
-    $pdo->exec("DELETE FROM viaje_envio WHERE nro_envio IN ($e) OR viaje_id IN ($v)");
-    $pdo->exec("DELETE FROM incidente WHERE viaje_id IN ($v)");
-    $pdo->exec("DELETE FROM historial_estado WHERE nro_envio IN ($e)");
-    $pdo->exec("DELETE FROM envio WHERE nro_envio IN ($e)");
-    $pdo->exec("DELETE FROM viaje WHERE viaje_id IN ($v)");
-    $pdo->exec("DELETE FROM auditoria WHERE (tabla = 'envio' AND clave IN ($e)) OR (tabla = 'viaje' AND clave IN ($v))");
-}
+$pdo->exec('DELETE FROM viaje_envio ORDER BY tramo DESC');   // trasbordos primero (lo pide el trigger)
+$pdo->exec('DELETE FROM incidente');
+$pdo->exec('DELETE FROM historial_estado');
+$pdo->exec('DELETE FROM envio');
+$pdo->exec('DELETE FROM viaje');
+$pdo->exec("DELETE FROM auditoria WHERE tabla IN ('envio', 'viaje')");
 // Los números siguen desde el último que quedó (sin huecos): con AUTO_INCREMENT = 1, MariaDB lo
 // ajusta solo al máximo + 1.
 foreach (['envio', 'viaje', 'historial_estado', 'incidente', 'auditoria'] as $tabla) {
     $pdo->exec("ALTER TABLE $tabla AUTO_INCREMENT = 1");
 }
-echo '  Borrados: ' . count($envios) . ' envíos y ' . count($viajes) . " viajes de 2025 en adelante.\n";
+echo "  Borrados: $envios envíos y $viajes viajes.\n";
 
 // ------------------------------------------------------------------ 2) recursos disponibles
 $sucursales = array_column(filas($pdo, 'SELECT sucursal_cod FROM sucursal WHERE activo = 1'), 'sucursal_cod');
@@ -263,23 +269,42 @@ foreach ($plan as $i => $v) {
     }
 }
 
-// Entregas: el 80 % de los envíos que llegaron a su destino final ya se entregó (2 a 10 h después).
-$entregados = 0;
+// Entregas. Los que llegaron a su destino final hace más de DIAS_PARA_TERMINAR días ya
+// terminaron todos: entregados o, unos pocos, devueltos. Los que llegaron hace menos: el 80 % ya
+// se entregó (2 a 10 h después) y el resto todavía espera en la sucursal.
+$entregados = 0; $devueltos = 0;
+$limiteTerminados = sumar($ahora, -DIAS_PARA_TERMINAR * 1440);
 foreach ($datosEnvio as $nro => $d) {
     if (!$d['tramos']) continue;
     $ultimo = end($d['tramos']);
-    if (!isset($llegadas[$ultimo]) || mt_rand(1, 100) > 80) continue;
+    if (!isset($llegadas[$ultimo])) continue;
+    $viejo = $llegadas[$ultimo] < $limiteTerminados;
+    if (!$viejo && mt_rand(1, 100) > 80) continue;
     $hora = sumar($llegadas[$ultimo], mt_rand(120, 600));
     if ($hora > $ahora) continue;
-    estado($pdo, $nro, $plan[$ultimo]['destino'], 'ENTREGADO', $hora, 'Entregado al destinatario');
-    $entregados++;
+    if ($viejo && mt_rand(1, 100) <= PORCENTAJE_DEVUELTOS) {
+        // Devuelto: estado final, registrado en la sucursal de destino.
+        estado($pdo, $nro, $plan[$ultimo]['destino'], 'DEVUELTO', $hora,
+               'Destinatario ausente en tres visitas: se devuelve al remitente');
+        $devueltos++;
+    } else {
+        estado($pdo, $nro, $plan[$ultimo]['destino'], 'ENTREGADO', $hora, 'Entregado al destinatario');
+        $entregados++;
+    }
 }
 
 // ------------------------------------------------------------------ 8) incidentes y demoras
 // CAMBIAR: incidentes de ejemplo (tipo del catálogo tipo_incidente, descripción).
 $incidentes = [['DEMORA', 'Corte de ruta por obras'], ['AVERIA', 'Pinchadura, se cambió la rueda'],
                ['OTRO', 'Control policial en ruta'], ['DEMORA', 'Tránsito pesado en el acceso a la ciudad']];
-$conIncidente = array_slice(array_merge($enCurso, array_keys($llegadas)), 0, 6);
+// Unos pocos viajes en curso (para que hoy haya envíos "Demorado") y PORCENTAJE_INCIDENTES % de
+// los que ya llegaron, repartidos en todo el período. En los que ya llegaron el incidente queda
+// registrado pero el estado de los envíos no cambia: ya tienen estados posteriores y la base no
+// acepta un estado con fecha anterior al último.
+$conIncidente = array_slice($enCurso, 0, 3);
+foreach (array_keys($llegadas) as $i) {
+    if (mt_rand(1, 100) <= PORCENTAJE_INCIDENTES) $conIncidente[] = $i;
+}
 foreach ($conIncidente as $n => $i) {
     $v = $plan[$i];
     $hasta = $llegadas[$i] ?? $ahora;
@@ -299,7 +324,7 @@ $pdo->query('ANALYZE TABLE envio, historial_estado, viaje, viaje_envio')->fetchA
 
 echo "  Viajes cerrados: " . count($llegadas) . ", en curso: " . count($enCurso) . ", programados: "
    . count(array_filter($plan, fn($v) => $v['salida'] > $ahora)) . ".\n";
-echo "  Envíos entregados: $entregados. Incidentes: " . count($conIncidente) . ".\n";
+echo "  Envíos entregados: $entregados, devueltos: $devueltos. Incidentes: " . count($conIncidente) . ".\n";
 
 // Para la demo de "Cerrar viaje": viajes en curso que salieron hoy, con envíos.
 $demo = array_values(array_filter($enCurso, fn($i) => substr($plan[$i]['salida'], 0, 10) === $hoy && $plan[$i]['envios']));

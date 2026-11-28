@@ -11,8 +11,9 @@ historial de estados. PHP (PDO) + MariaDB 10.4 sobre XAMPP, pantallas con JavaSc
 
 **Arquitectura en capas (MVC):** `paginas/` (vista) → `api/` (controlador: valida y responde
 JSON) → `modelos/` (único lugar con SQL) → MariaDB (reglas con triggers, procedimientos, vistas y
-permisos). Datos: 8.937 envíos (8.000 históricos de 2024 + los actuales), 38.041 estados, 3.270 viajes,
-5.001 clientes. Los actuales los genera `database/pruebas/datos_de_hoy.php`.
+permisos). Datos: unos 11.200 envíos, 44.000 estados y 1.800 viajes (90 días antes de hoy hasta la
+semana que viene) y 5.001 clientes. Envíos y viajes los genera `database/pruebas/datos_de_hoy.php`
+por los procedimientos y triggers: todos cumplen las reglas.
 
 ## Checklist
 
@@ -39,15 +40,16 @@ permisos). Datos: 8.937 envíos (8.000 históricos de 2024 + los actuales), 38.0
 3. **Todo o nada.** Lo que tiene que salir junto va en una transacción: en PHP (asistente) o en la
    base (cerrar viaje).
 4. **Medir antes de cambiar.** Cada decisión de rendimiento tiene un EXPLAIN o un tiempo medido.
-5. **Los datos de 2024 se generaron al azar** y no cumplen todas las reglas nuevas (estados antes
-   de la fecha del envío, envíos con muchos viajes). No se corrigen: los triggers controlan todo lo
-   que se carga desde ahora.
+5. **Los datos cumplen las reglas.** Los de 2024 se habían generado al azar y no las cumplían
+   (envíos en 5 viajes que no formaban un recorrido, estados antes de la fecha del envío): se
+   borraron (025). Todos los envíos y viajes los genera `datos_de_hoy.php` pasando por los mismos
+   procedimientos y triggers que la aplicación.
 
 ## Antes de la defensa
 
 | Cuándo | Qué |
 |---|---|
-| La noche antes (y cada vez que haga falta) | `C:\xampp\php\php database\pruebas\datos_de_hoy.php`: borra los datos actuales y los vuelve a generar al día (de 3 días antes al domingo de la semana que viene), sin viajes atrasados. Al terminar muestra 3 viajes en curso para la demo de "Cerrar viaje": anotarlos |
+| La noche antes (y cada vez que haga falta) | `C:\xampp\php\php database\pruebas\datos_de_hoy.php`: borra todos los envíos y viajes y los vuelve a generar al día (de 90 días antes al domingo de la semana que viene), sin viajes atrasados. Al terminar muestra 3 viajes en curso para la demo de "Cerrar viaje": anotarlos |
 | Al ensayar | Si se cierran los viajes de la demo, se vuelve a correr `datos_de_hoy.php` y quedan otros 3 |
 | En la defensa | Tener abiertos: la app (admin y operador en dos navegadores), HeidiSQL con dos pestañas de consulta y la planilla |
 
